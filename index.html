@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LeadFlow CRM — Lead Management System</title>
+  <meta name="description" content="Full-featured Lead Management CRM for Facebook & Instagram leads — track, assign and convert leads through your contractor network.">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans:    ['DM Sans', 'ui-sans-serif', 'sans-serif'],
+            display: ['Inter',    'ui-sans-serif', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              950: '#060d1a',
+              900: '#0a1628',
+              800: '#0f172a',
+              700: '#1e293b',
+              600: '#243147',
+              500: '#334155',
+              400: '#475569',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Font Awesome 6 Free -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <style>
+    /* ── Custom CSS only for things Tailwind can't express ── */
+    *, *::before, *::after { box-sizing: border-box; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar          { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track    { background: #0f172a; }
+    ::-webkit-scrollbar-thumb    { background: #334155; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    /* Toast slide animation */
+    .toast { transform: translateX(calc(100% + 2rem)); transition: transform .4s cubic-bezier(.34,1.56,.64,1); }
+    .toast.show { transform: translateX(0); }
+
+    /* Shimmer skeleton */
+    @keyframes shimmer {
+      0%   { background-position: -600px 0; }
+      100% { background-position:  600px 0; }
+    }
+    .skeleton {
+      background: linear-gradient(90deg, #1e293b 25%, #243147 50%, #1e293b 75%);
+      background-size: 600px 100%;
+      animation: shimmer 1.4s infinite;
+    }
+
+    /* Sidebar slide animation */
+    .sidebar { transition: width .2s ease; }
+
+    /* Slide-in panel */
+    #slide-panel { transform: translateX(100%); transition: transform .25s ease; }
+    #slide-panel.open { transform: translateX(0); }
+
+    /* Accordion body */
+    .accordion-body { display: none; }
+    .accordion-body.open { display: block; }
+
+    /* Sticky table headers */
+    .tbl-sticky thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #0f172a;
+    }
+
+    /* Row state highlights */
+    .row-overdue  { background: rgba(127, 29, 29, .18) !important; }
+    .row-overdue:hover { background: rgba(127, 29, 29, .30) !important; }
+    .row-duetoday { background: rgba(120, 53, 15, .18) !important; }
+    .row-duplicate { opacity: .65; }
+
+    /* Contractor card selected state */
+    .contractor-card.selected {
+      border-color: #3b82f6 !important;
+      background: #172554 !important;
+      box-shadow: 0 0 0 2px rgba(59,130,246,.35);
+    }
+
+    /* ── Inline / filter form controls ─────────────────────────────────────── */
+    /* All these class names share the same dark-navy look */
+    .ctrl,
+    .inline-select,
+    .inline-date,
+    .inline-num,
+    .filter-ctrl {
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      border-radius: 6px;
+      padding: .3rem .55rem;
+      font-size: .78rem;
+      font-family: 'DM Sans', sans-serif;
+      outline: none;
+      transition: border-color .15s;
+    }
+    .ctrl:focus,
+    .inline-select:focus,
+    .inline-date:focus,
+    .inline-num:focus,
+    .filter-ctrl:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,.15); }
+
+    select.ctrl,
+    select.inline-select,
+    select.filter-ctrl {
+      cursor: pointer;
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%2364748b' d='M0 0l5 6 5-6z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right .55rem center;
+      padding-right: 1.6rem;
+    }
+
+    /* Tracker-specific inline controls — slightly compact */
+    .tracker-wrap .inline-select  { max-width: 110px; padding: .22rem .5rem; font-size: .75rem; padding-right: 1.5rem; }
+    .tracker-wrap .inline-date    { max-width: 130px; padding: .22rem .5rem; font-size: .75rem; }
+    .tracker-wrap .inline-num     { max-width: 80px;  padding: .22rem .5rem; font-size: .75rem; }
+
+    /* Filter bar selects */
+    .filter-bar-wrap select,
+    .filter-bar-wrap input[type="date"],
+    .filter-bar-wrap input[type="text"],
+    .filter-bar-wrap input[type="search"] {
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      border-radius: 8px;
+      padding: .45rem .75rem;
+      font-size: .8rem;
+      font-family: 'DM Sans', sans-serif;
+      outline: none;
+    }
+    .filter-bar-wrap select:focus,
+    .filter-bar-wrap input:focus { border-color: #3b82f6; }
+    .filter-bar-wrap select {
+      appearance: none; -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%2364748b' d='M0 0l5 6 5-6z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right .65rem center;
+      padding-right: 2rem;
+      cursor: pointer;
+    }
+
+    /* Tag pill */
+    .tag-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: .3rem;
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: #94a3b8;
+      border-radius: 4px;
+      padding: .18rem .55rem;
+      font-size: .72rem;
+      font-weight: 500;
+    }
+
+    /* Wizard radio card */
+    .radio-card {
+      display: flex;
+      align-items: center;
+      gap: .85rem;
+      background: #0f172a;
+      border: 1.5px solid #334155;
+      border-radius: 12px;
+      padding: .85rem 1rem;
+      cursor: pointer;
+      transition: border-color .15s, background .15s, box-shadow .15s;
+    }
+    .radio-card:hover { border-color: #3b82f6; background: #172554; }
+    .radio-card.selected {
+      border-color: #3b82f6;
+      background: #172554;
+      box-shadow: 0 0 0 3px rgba(59,130,246,.15);
+    }
+
+    /* Tracker table — fills remaining flex space, horizontal scroll always on */
+    .tracker-wrap {
+      overflow: auto;
+    }
+    .tracker-wrap table td,
+    .tracker-wrap table th { white-space: nowrap; }
+
+    /* Inputs colour-scheme for native date picker */
+    input[type="date"] { color-scheme: dark; }
+    input[type="checkbox"] { accent-color: #3b82f6; }
+
+    /* Nav active state */
+    .nav-item.active {
+      background: #0c2342;
+      color: #60a5fa;
+      border: 1px solid rgba(59,130,246,.3);
+    }
+
+    /* Gradient top line on KPI cards */
+    .kpi-line::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0;
+      width: 3px; height: 100%;
+      border-radius: 12px 0 0 12px;
+    }
+    .kpi-blue::before   { background: #3b82f6; }
+    .kpi-purple::before { background: #8b5cf6; }
+    .kpi-emerald::before{ background: #10b981; }
+    .kpi-red::before    { background: #ef4444; }
+    .kpi-amber::before  { background: #f59e0b; }
+    .kpi-green::before  { background: #22c55e; }
+
+    /* Loading overlay */
+    #app-loading {
+      position: fixed; inset: 0; background: #0f172a;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      z-index: 9999; gap: 1rem;
+    }
+    #app-loading .spinner {
+      width: 40px; height: 40px;
+      border: 3px solid #1e293b;
+      border-top-color: #3b82f6;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+
+<body class="bg-navy-800 text-slate-200 font-sans h-screen overflow-hidden antialiased">
+
+<!-- ── Loading Screen ─────────────────────────────────────────────────────── -->
+<div id="app-loading">
+  <div class="text-3xl">📊</div>
+  <div class="font-display font-bold text-slate-100 text-lg">LeadFlow CRM</div>
+  <div class="spinner"></div>
+  <p class="text-slate-500 text-xs">Loading your data…</p>
+</div>
+
+<!-- ── App Shell ──────────────────────────────────────────────────────────── -->
+<div class="flex h-screen overflow-hidden" id="app-shell" style="display:none">
+
+  <!-- ════ SIDEBAR ════════════════════════════════════════════════════════ -->
+  <aside id="sidebar" class="sidebar w-[220px] flex-shrink-0 bg-navy-900 border-r border-navy-700 flex flex-col z-50 overflow-hidden">
+
+    <!-- Logo -->
+    <div class="flex items-center gap-3 px-4 py-[18px] border-b border-navy-700 overflow-hidden flex-shrink-0">
+      <span class="w-8 h-8 flex items-center justify-center rounded-lg bg-blue-600 flex-shrink-0">
+        <i class="fa-solid fa-chart-line text-white text-sm"></i>
+      </span>
+      <div id="sb-wordmark" class="overflow-hidden">
+        <div class="font-display font-bold text-slate-100 text-[.9rem] leading-tight whitespace-nowrap">LeadFlow</div>
+        <div class="text-[.65rem] text-slate-500 whitespace-nowrap">Lead CRM System</div>
+      </div>
+    </div>
+
+    <!-- Nav items -->
+    <nav class="flex-1 py-2 overflow-y-auto space-y-0.5 px-2">
+
+      <div class="nav-item active flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-slate-400 hover:text-slate-100 hover:bg-navy-700 transition-all text-[.84rem] font-medium relative"
+           data-section="dashboard" onclick="navigate('dashboard')" tabindex="0" role="button" aria-label="Dashboard">
+        <i class="fa-solid fa-gauge-high w-5 text-center flex-shrink-0 text-sm"></i>
+        <span class="nav-lbl whitespace-nowrap">Dashboard</span>
+      </div>
+
+      <div class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-slate-400 hover:text-slate-100 hover:bg-navy-700 transition-all text-[.84rem] font-medium"
+           data-section="raw-leads" onclick="navigate('raw-leads')" tabindex="0" role="button" aria-label="Raw Leads">
+        <i class="fa-solid fa-inbox w-5 text-center flex-shrink-0 text-sm"></i>
+        <span class="nav-lbl whitespace-nowrap">Raw Leads</span>
+      </div>
+
+      <div class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-slate-400 hover:text-slate-100 hover:bg-navy-700 transition-all text-[.84rem] font-medium"
+           data-section="organised" onclick="navigate('organised')" tabindex="0" role="button" aria-label="Organised Leads">
+        <i class="fa-solid fa-folder-tree w-5 text-center flex-shrink-0 text-sm"></i>
+        <span class="nav-lbl whitespace-nowrap">Organised Leads</span>
+      </div>
+
+      <div class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-slate-400 hover:text-slate-100 hover:bg-navy-700 transition-all text-[.84rem] font-medium"
+           data-section="tracker" onclick="navigate('tracker')" tabindex="0" role="button" aria-label="Lead Tracker">
+        <i class="fa-solid fa-magnifying-glass-chart w-5 text-center flex-shrink-0 text-sm"></i>
+        <span class="nav-lbl whitespace-nowrap">Lead Tracker</span>
+      </div>
+
+      <div class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-slate-400 hover:text-slate-100 hover:bg-navy-700 transition-all text-[.84rem] font-medium"
+           data-section="contractors" onclick="navigate('contractors')" tabindex="0" role="button" aria-label="Contractors">
+        <i class="fa-solid fa-helmet-safety w-5 text-center flex-shrink-0 text-sm"></i>
+        <span class="nav-lbl whitespace-nowrap">Contractors</span>
+      </div>
+
+      <div class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-slate-400 hover:text-slate-100 hover:bg-navy-700 transition-all text-[.84rem] font-medium"
+           data-section="revenue" onclick="navigate('revenue')" tabindex="0" role="button" aria-label="Revenue & Reports">
+        <i class="fa-solid fa-chart-column w-5 text-center flex-shrink-0 text-sm"></i>
+        <span class="nav-lbl whitespace-nowrap">Revenue &amp; Reports</span>
+      </div>
+
+      <div class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-slate-400 hover:text-slate-100 hover:bg-navy-700 transition-all text-[.84rem] font-medium"
+           data-section="settings" onclick="navigate('settings')" tabindex="0" role="button" aria-label="Settings">
+        <i class="fa-solid fa-gear w-5 text-center flex-shrink-0 text-sm"></i>
+        <span class="nav-lbl whitespace-nowrap">Settings</span>
+      </div>
+
+    </nav>
+
+    <!-- Collapse Toggle -->
+    <div class="p-3 border-t border-navy-700 flex-shrink-0">
+      <button id="sb-toggle" onclick="toggleSidebar()"
+        class="w-full bg-transparent border border-navy-600 text-slate-500 hover:text-slate-200 hover:border-navy-400 rounded-md py-1.5 text-[.72rem] font-semibold transition-all">
+        ← Collapse
+      </button>
+    </div>
+  </aside>
+
+  <!-- ════ MAIN CONTENT ════════════════════════════════════════════════════ -->
+  <main id="main-content" class="flex-1 overflow-hidden flex flex-col p-6 bg-navy-800 min-w-0">
+
+    <div id="section-dashboard"   class="section-panel flex flex-col gap-4 h-full overflow-y-auto"></div>
+    <div id="section-raw-leads"   class="section-panel flex flex-col gap-4 h-full overflow-y-auto hidden"></div>
+    <div id="section-organised"   class="section-panel flex flex-col gap-4 h-full overflow-y-auto hidden"></div>
+    <div id="section-tracker"     class="section-panel flex flex-col gap-4 h-full overflow-hidden hidden"></div>
+    <div id="section-contractors" class="section-panel flex flex-col gap-4 h-full overflow-y-auto hidden"></div>
+    <div id="section-revenue"     class="section-panel flex flex-col gap-4 h-full overflow-y-auto hidden"></div>
+    <div id="section-settings"    class="section-panel flex flex-col gap-4 h-full overflow-y-auto hidden"></div>
+
+  </main>
+</div>
+
+<!-- ── Modal Overlay ──────────────────────────────────────────────────────── -->
+<div id="modal-overlay"
+     class="hidden fixed inset-0 bg-black/75 z-[100] flex items-center justify-center p-4 backdrop-blur-sm"
+     onclick="if(event.target===this)Modals.close()">
+</div>
+
+<!-- ── Slide Panel (Notes / Detail) ──────────────────────────────────────── -->
+<aside id="slide-panel"
+       class="fixed right-0 top-0 h-full w-[420px] max-w-full bg-navy-700 border-l border-navy-500 z-[90] flex flex-col p-6 gap-4 overflow-y-auto">
+</aside>
+
+<!-- ── Confirm Dialog ─────────────────────────────────────────────────────── -->
+<div id="confirm-modal" class="hidden fixed inset-0 bg-black/75 z-[150] flex items-center justify-center p-4 backdrop-blur-sm">
+  <div class="bg-navy-700 border border-navy-500 rounded-2xl p-7 max-w-sm w-full text-center shadow-2xl">
+    <div class="text-4xl mb-3">⚠️</div>
+    <h3 class="font-display font-bold text-slate-100 text-base mb-2">Confirm Action</h3>
+    <p id="confirm-message" class="text-slate-400 text-sm mb-6 leading-relaxed"></p>
+    <div class="flex gap-3 justify-center">
+      <button id="confirm-cancel"
+        class="px-5 py-2 border border-navy-500 text-slate-400 hover:text-slate-100 hover:border-navy-400 rounded-lg text-sm font-semibold transition-all">
+        Cancel
+      </button>
+      <button id="confirm-ok"
+        class="px-5 py-2 bg-red-600 hover:bg-red-500 text-white rounded-lg text-sm font-semibold transition-all shadow-lg shadow-red-900/30">
+        Confirm
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Toast Container ───────────────────────────────────────────────────── -->
+<div id="toast-container" class="fixed top-5 right-5 z-[200] flex flex-col gap-2 pointer-events-none"></div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     SCRIPTS — load order matters
+═══════════════════════════════════════════════════════════════════════ -->
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script src="ui-helpers.js"></script>
+<script src="charts.js"></script>
+<script src="sections/dashboard.js"></script>
+<script src="sections/raw-leads.js"></script>
+<script src="sections/organised-leads.js"></script>
+<script src="sections/lead-tracker.js"></script>
+<script src="sections/contractors.js"></script>
+<script src="sections/revenue.js"></script>
+<script src="sections/settings.js"></script>
+<script src="modals.js"></script>
+
+<script>
+/* ── Sidebar collapse ─────────────────────────────────────────────────── */
+let _sbCollapsed = false;
+function toggleSidebar() {
+  _sbCollapsed = !_sbCollapsed;
+  const sb  = document.getElementById('sidebar');
+  const wm  = document.getElementById('sb-wordmark');
+  const btn = document.getElementById('sb-toggle');
+  const lbls = document.querySelectorAll('.nav-lbl');
+
+  if (_sbCollapsed) {
+    sb.style.width = '64px';
+    wm.style.display = 'none';
+    btn.textContent = '→';
+    lbls.forEach(l => l.style.display = 'none');
+    document.querySelectorAll('.nav-item').forEach(el => el.classList.add('justify-center'));
+  } else {
+    sb.style.width = '220px';
+    wm.style.display = '';
+    btn.textContent = '← Collapse';
+    lbls.forEach(l => l.style.display = '');
+    document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('justify-center'));
+  }
+}
+
+/* ── Navigation ───────────────────────────────────────────────────────── */
+function navigate(section) {
+  // Update active nav item
+  document.querySelectorAll('.nav-item').forEach(el => {
+    const isActive = el.dataset.section === section;
+    el.classList.toggle('active', isActive);
+    el.classList.toggle('text-slate-400', !isActive);
+  });
+
+  // Show/hide section panels
+  document.querySelectorAll('.section-panel').forEach(el => {
+    el.classList.toggle('hidden', el.id !== `section-${section}`);
+  });
+
+  // Persist & render
+  const state = App.getState();
+  state.currentSection = section;
+  App.save();
+
+  switch (section) {
+    case 'dashboard':   Dashboard.render();      break;
+    case 'raw-leads':   RawLeads.render();        break;
+    case 'organised':   OrganisedLeads.render();  break;
+    case 'tracker':     LeadTracker.render();     break;
+    case 'contractors': Contractors.render();     break;
+    case 'revenue':     Revenue.render();         break;
+    case 'settings':    Settings.render();        break;
+  }
+}
+
+// Expose so App module can call it too
+App.navigate = navigate;
+
+/* ── Toast (Tailwind version) ─────────────────────────────────────────── */
+App.toast = function (message, type = 'success') {
+  const icons   = { success: '✓', error: '✕', warning: '⚠' };
+  const accents = { success: 'border-l-emerald-500', error: 'border-l-red-500', warning: 'border-l-amber-400' };
+  const container = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = [
+    'toast pointer-events-auto flex items-center gap-3',
+    'bg-navy-700 border border-navy-500 border-l-4', accents[type],
+    'rounded-xl px-4 py-3 text-sm text-slate-200 shadow-2xl font-medium max-w-xs',
+  ].join(' ');
+  t.innerHTML = `<span class="flex-shrink-0 text-base">${icons[type]}</span><span>${message}</span>`;
+  container.appendChild(t);
+  requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add('show')));
+  setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 450); }, 3500);
+};
+
+/* ── Keyboard navigation ──────────────────────────────────────────────── */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    Modals.close();
+    document.getElementById('confirm-modal').classList.add('hidden');
+  }
+  if (e.key === 'Enter' && e.target.classList.contains('nav-item')) {
+    e.target.click();
+  }
+});
+
+/* ── Bootstrap ───────────────────────────────────────────────────────── */
+window.addEventListener('DOMContentLoaded', () => {
+  App.init();
+  const section = App.getState().currentSection || 'dashboard';
+  navigate(section);
+
+  // Hide loading screen, show app
+  document.getElementById('app-loading').style.display = 'none';
+  document.getElementById('app-shell').style.display = 'flex';
+});
+</script>
+</body>
+</html>
