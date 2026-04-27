@@ -1,6 +1,6 @@
 // ─── LEAD TRACKER (Tailwind) ──────────────────────────────────────────────────
 const LeadTracker = (() => {
-  let filters={county:'',contractor:'',outcome:'',priority:'',dateFrom:'',dateTo:''};
+  let filters={county:'',contractor:'',progress:'',priority:'',dateFrom:'',dateTo:''};
 
   function render() {
     const el = document.getElementById('section-tracker');
@@ -13,8 +13,8 @@ const LeadTracker = (() => {
       <div class="filter-bar-wrap bg-navy-700 border border-navy-500 rounded-xl px-4 py-3 flex flex-wrap gap-2 items-center">
         ${UI.filterSel('lt-co','County',[{v:'',l:'All Counties'},...s.counties.map(c=>({v:c,l:c}))],filters.county,"LeadTracker.setFilter('county',this.value)")}
         ${UI.filterSel('lt-ct','Contractor',[{v:'',l:'All Contractors'},...contractors.map(c=>({v:c.id,l:c.name}))],filters.contractor,"LeadTracker.setFilter('contractor',this.value)")}
-        ${UI.filterSel('lt-out','Outcome',[{v:'',l:'All Outcomes'},...OUTCOMES.map(o=>({v:o,l:o}))],filters.outcome,"LeadTracker.setFilter('outcome',this.value)")}
-        ${UI.filterSel('lt-pri','Priority',[{v:'',l:'All Priorities'},...PRIORITIES.map(p=>({v:p,l:p}))],filters.priority,"LeadTracker.setFilter('priority',this.value)")}
+        ${UI.filterSel('lt-out','Progress',[{v:'',l:'All Progress'},...['New','Contacted','Quoted','Won','Lost'].map(o=>({v:o,l:o}))],filters.progress,"LeadTracker.setFilter('progress',this.value)")}
+        ${UI.filterSel('lt-pri','Priority',[{v:'',l:'All Priorities'},...['High','Medium','Low'].map(p=>({v:p,l:p}))],filters.priority,"LeadTracker.setFilter('priority',this.value)")}
         <input type="date" class="inline-date text-xs" value="${filters.dateFrom}" onchange="LeadTracker.setFilter('dateFrom',this.value)" title="Assigned from">
         <input type="date" class="inline-date text-xs" value="${filters.dateTo}" onchange="LeadTracker.setFilter('dateTo',this.value)" title="Assigned to">
         ${UI.btn('Clear',"LeadTracker.clearFilters()",'ghost','sm')}
@@ -23,7 +23,7 @@ const LeadTracker = (() => {
       <div class="bg-navy-700 border border-navy-500 rounded-xl overflow-hidden flex-1 flex flex-col min-h-0">
         <div class="tracker-wrap flex-1 overflow-auto">
           <table class="w-full">
-            ${UI.th(['Lead ID','Customer','County','Job Type','Contractor','Assigned','Email','Priority','Next Action','Outcome','£ Value','Notes','Actions'])}
+            ${UI.th(['Lead ID','Customer','County','Job Type','Contractor','Assigned','Qual Status','Priority','Next Action','Progress','£ Value','Notes','Actions'])}
             <tbody id="tracker-tbody">${renderRows()}</tbody>
           </table>
         </div>
@@ -31,7 +31,8 @@ const LeadTracker = (() => {
   }
 
   function renderRows() {
-    const leads = applyFilters(App.getLeads().filter(l=>l.status==='Assigned'||l.assignedContractor));
+    // Show leads that are Assigned, or have an assigned contractor (legacy backup check)
+    const leads = applyFilters(App.getLeads().filter(l=>l.qualStatus==='Assigned'||l.assignedContractor));
     if (!leads.length) return UI.emptyRow(13,'<i class="fa-solid fa-clipboard-list mr-2"></i>No assigned leads match your filters');
     return leads.map(l => {
       const ov = l.nextActionDate && App.isOverdue(l.nextActionDate);
@@ -44,10 +45,10 @@ const LeadTracker = (() => {
         ${UI.td(l.jobType)}
         ${UI.td(c?c.name:'—','text-slate-400')}
         ${UI.td(l.dateAssigned||'—','text-slate-400')}
-        ${UI.td(l.emailSent?'<span class="text-emerald-400">✓ Sent</span>':'<span class="text-red-400">✕</span>')}
+        ${UI.td(App.qualBadge(l.qualStatus))}
         <td class="px-3 py-2.5 border-b border-navy-800 text-xs">
           <select class="inline-select" onchange="LeadTracker.updateField('${l.id}','priority',this.value)">
-            ${PRIORITIES.map(p=>`<option ${l.priority===p?'selected':''}>${p}</option>`).join('')}
+            ${['High','Medium','Low'].map(p=>`<option ${l.priority===p?'selected':''}>${p}</option>`).join('')}
           </select>
         </td>
         <td class="px-3 py-2.5 border-b border-navy-800 text-xs">
@@ -55,8 +56,8 @@ const LeadTracker = (() => {
             onchange="LeadTracker.updateField('${l.id}','nextActionDate',this.value)">
         </td>
         <td class="px-3 py-2.5 border-b border-navy-800 text-xs">
-          <select class="inline-select" onchange="LeadTracker.updateOutcome('${l.id}',this.value)">
-            ${OUTCOMES.map(o=>`<option ${l.outcome===o?'selected':''}>${o}</option>`).join('')}
+          <select class="inline-select" onchange="App.setProgress('${l.id}',this.value); LeadTracker.render()">
+            ${['New','Contacted','Quoted','Won','Lost'].map(o=>`<option ${l.progress===o?'selected':''}>${o}</option>`).join('')}
           </select>
         </td>
         <td class="px-3 py-2.5 border-b border-navy-800 text-xs">
@@ -80,7 +81,7 @@ const LeadTracker = (() => {
     return leads.filter(l => {
       if (filters.county && l.county!==filters.county) return false;
       if (filters.contractor && l.assignedContractor!==filters.contractor) return false;
-      if (filters.outcome && l.outcome!==filters.outcome) return false;
+      if (filters.progress && l.progress!==filters.progress) return false;
       if (filters.priority && l.priority!==filters.priority) return false;
       if (filters.dateFrom && (l.dateAssigned||'')<filters.dateFrom) return false;
       if (filters.dateTo && (l.dateAssigned||'')>filters.dateTo) return false;
@@ -94,7 +95,7 @@ const LeadTracker = (() => {
     if(tbody) tbody.innerHTML=renderRows();
   }
 
-  function clearFilters() { filters={county:'',contractor:'',outcome:'',priority:'',dateFrom:'',dateTo:''}; render(); }
+  function clearFilters() { filters={county:'',contractor:'',progress:'',priority:'',dateFrom:'',dateTo:''}; render(); }
 
   function updateField(id, field, val) {
     App.updateLead(id,{[field]:val});
@@ -105,27 +106,17 @@ const LeadTracker = (() => {
     App.toast('Updated ✓');
   }
 
-  function updateOutcome(id, val) {
-    App.updateLead(id,{outcome:val});
-    const lead=App.getLead(id);
-    if(lead&&lead.assignedContractor){
-      const c=App.getContractor(lead.assignedContractor);
-      if(c&&val==='Job Won') App.updateContractor(lead.assignedContractor,{jobsWon:c.jobsWon+1});
-      if(c&&val==='Bad Lead') App.updateContractor(lead.assignedContractor,{badLeads:c.badLeads+1});
-    }
-    App.toast('Outcome updated ✓');
-  }
-
   function exportCSV() {
     const leads=applyFilters(App.getLeads().filter(l=>l.assignedContractor));
     App.exportCSV(leads.map(l=>({
       id:l.id,customer:l.name,county:l.county,jobType:l.jobType,
       contractor:App.contractorName(l.assignedContractor),
-      dateAssigned:l.dateAssigned||'',emailSent:l.emailSent?'Yes':'No',
+      dateAssigned:l.dateAssigned||'',
       priority:l.priority,nextAction:l.nextActionDate||'',
-      outcome:l.outcome,jobValue:l.jobValue||0,lastUpdated:l.lastUpdated
+      qualStatus:l.qualStatus, progress:l.progress,
+      jobValue:l.jobValue||0,lastUpdated:l.lastUpdated
     })),'lead-tracker.csv');
   }
 
-  return {render,setFilter,clearFilters,updateField,updateOutcome,exportCSV};
+  return {render,setFilter,clearFilters,updateField,exportCSV};
 })();

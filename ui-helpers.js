@@ -1,10 +1,11 @@
 // ─── SHARED TAILWIND HELPERS (used by all sections) ──────────────────────────
 const UI = {
   // Badge helpers
-  statusBadge(s) {
-    const map = {New:'bg-blue-900/50 text-blue-400 border-blue-900',Reviewed:'bg-purple-900/50 text-purple-400 border-purple-900',Assigned:'bg-emerald-900/50 text-emerald-400 border-emerald-900',Duplicate:'bg-red-900/50 text-red-400 border-red-900'};
-    return `<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold border ${map[s]||'bg-navy-800 text-slate-400 border-navy-500'}">${s}</span>`;
-  },
+  statusBadge(s) { return App.qualBadge(s); },
+  qualBadge(s)   { return App.qualBadge(s); },
+  progressBadge(s) { return App.progressBadge(s); },
+  feedbackBadge(f) { return App.feedbackBadge(f); },
+
   priorityBadge(p) {
     const map = {High:'bg-red-900/50 text-red-400 border-red-900',Medium:'bg-amber-900/50 text-amber-400 border-amber-900',Low:'bg-emerald-900/50 text-emerald-400 border-emerald-900'};
     return `<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold border ${map[p]||'bg-navy-800 text-slate-400 border-navy-500'}">${p||'Low'}</span>`;
@@ -86,6 +87,6 @@ const UI = {
 };
 
 // Patch App helpers to use UI
-App.statusBadge  = s => UI.statusBadge(s);
+App.statusBadge   = s => UI.statusBadge(s);
 App.priorityBadge = p => UI.priorityBadge(p);
-App.outcomeBadge = o => UI.outcomeBadge(o);
+App.outcomeBadge  = o => UI.outcomeBadge(o);

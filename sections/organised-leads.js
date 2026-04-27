@@ -28,8 +28,8 @@ const OrganisedLeads = (() => {
         ${counties.map(county => {
           const jobTypes = Object.keys(byCounty[county]).sort();
           const total = jobTypes.reduce((s,jt)=>s+byCounty[county][jt].length,0);
-          const countyId = `cb-${county.replace(/\s/g,'_')}`;
-          const arrId   = `arr-${county.replace(/\s/g,'_')}`;
+          const countyId = `cb-${county.replace(/\\s/g,'_')}`;
+          const arrId   = `arr-${county.replace(/\\s/g,'_')}`;
           return `
           <div class="bg-navy-700 border border-navy-500 rounded-xl overflow-hidden shadow-sm">
             <!-- County Row -->
@@ -47,7 +47,7 @@ const OrganisedLeads = (() => {
             <div class="accordion-body" id="${countyId}">
               ${jobTypes.map(jt => {
                 const jLeads = byCounty[county][jt];
-                const jtKey = `${county}-${jt}`.replace(/\s/g,'_');
+                const jtKey = `${county}-${jt}`.replace(/\\s/g,'_');
                 const jtId  = `jt-${jtKey}`;
                 const jaId  = `arr-jt-${jtKey}`;
                 return `
@@ -69,7 +69,7 @@ const OrganisedLeads = (() => {
                       <table class="w-full">
                         <thead>
                           <tr class="border-b border-navy-700">
-                            ${['ID','Customer','Priority','Next Action Date','Status','Outcome','Actions'].map(h =>
+                            ${['ID','Customer','Priority','Next Action Date','Qual Status','Progress','Actions'].map(h =>
                               `<th class="px-4 py-2.5 text-left text-[10px] text-slate-500 font-semibold uppercase tracking-wider whitespace-nowrap">${h}</th>`
                             ).join('')}
                           </tr>
@@ -85,7 +85,7 @@ const OrganisedLeads = (() => {
                               <td class="px-4 py-2.5 text-xs">
                                 ${UI.priorityBadge(l.priority)}
                                 <select class="ctrl ml-1 text-[11px]" onchange="OrganisedLeads.setPriority('${l.id}',this.value)">
-                                  ${PRIORITIES.map(p=>`<option ${l.priority===p?'selected':''}>${p}</option>`).join('')}
+                                  ${['High','Medium','Low'].map(p=>`<option ${l.priority===p?'selected':''}>${p}</option>`).join('')}
                                 </select>
                               </td>
                               <td class="px-4 py-2.5 text-xs">
@@ -94,8 +94,12 @@ const OrganisedLeads = (() => {
                                 ${ov ? '<span class="ml-1 text-red-400 text-[10px] font-bold"><i class="fa-solid fa-circle-exclamation"></i> Overdue</span>' : ''}
                                 ${dt ? '<span class="ml-1 text-amber-400 text-[10px] font-bold"><i class="fa-solid fa-clock"></i> Today</span>' : ''}
                               </td>
-                              <td class="px-4 py-2.5 text-xs">${UI.statusBadge(l.status)}</td>
-                              <td class="px-4 py-2.5 text-xs">${UI.outcomeBadge(l.outcome)}</td>
+                              <td class="px-4 py-2.5 text-xs">
+                                <select class="ctrl text-[11px]" onchange="App.setQualStatus('${l.id}',this.value); OrganisedLeads.render()">
+                                  ${['New','Contacted','Waiting for Info','Qualified','Assigned'].map(s=>`<option ${l.qualStatus===s?'selected':''}>${s}</option>`).join('')}
+                                </select>
+                              </td>
+                              <td class="px-4 py-2.5 text-xs">${App.progressBadge(l.progress)}</td>
                               <td class="px-4 py-2.5 whitespace-nowrap flex gap-1.5 items-center">
                                 ${UI.btn('<i class="fa-solid fa-paper-plane mr-1"></i>Assign', `Modals.openAssign('${l.id}')`, 'primary', 'sm')}
                                 ${UI.btn('<i class="fa-solid fa-eye mr-1"></i>Detail', `Modals.openLeadDetail('${l.id}')`, 'secondary', 'sm')}

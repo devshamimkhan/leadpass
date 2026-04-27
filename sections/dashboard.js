@@ -10,12 +10,16 @@ const Dashboard = (() => {
     const filtered = App.filterByPeriod(leads, period, s.dashCustomStart, s.dashCustomEnd);
 
     const totalLeads    = filtered.length;
-    const totalAssigned = filtered.filter(l => l.status === 'Assigned').length;
-    const totalWon      = filtered.filter(l => l.outcome === 'Job Won').length;
-    const totalBad      = filtered.filter(l => l.outcome === 'Bad Lead').length;
+    // Qualification KPI
+    const qualLeads     = filtered.filter(l => l.qualStatus === 'Qualified' || l.qualStatus === 'Assigned').length;
+    // Progress KPIs
+    const totalWon      = filtered.filter(l => l.progress === 'Won').length;
+    // Revenue calculated from won
     const totalRevenue  = filtered.reduce((s,l) => s+(l.jobValue||0), 0);
-    const convRate      = totalAssigned ? ((totalWon/totalAssigned)*100).toFixed(1) : '0.0';
-    const overdue       = leads.filter(l => l.nextActionDate && App.isOverdue(l.nextActionDate) && l.outcome !== 'Job Won' && l.outcome !== 'Job Lost');
+    // Conversion calculated from Qualified (potential assignments)
+    const convRate      = qualLeads ? ((totalWon/qualLeads)*100).toFixed(1) : '0.0';
+    
+    const overdue       = leads.filter(l => l.nextActionDate && App.isOverdue(l.nextActionDate) && l.progress !== 'Won' && l.progress !== 'Lost');
     const threshold     = App.getSettings().lowCreditThreshold;
 
     el.innerHTML = `
@@ -50,7 +54,7 @@ const Dashboard = (() => {
       <!-- KPI Cards -->
       <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3 flex-shrink-0">
         ${kpi('Total Leads',   'fa-inbox',           totalLeads,                   '#3b82f6','from-blue-600/20 to-blue-600/5',   'border-blue-500/40')}
-        ${kpi('Assigned',      'fa-paper-plane',     totalAssigned,                '#8b5cf6','from-purple-600/20 to-purple-600/5','border-purple-500/40')}
+        ${kpi('Qualified',     'fa-check-double',    qualLeads,                    '#8b5cf6','from-purple-600/20 to-purple-600/5','border-purple-500/40')}
         ${kpi('Jobs Won',      'fa-trophy',          totalWon,                     '#10b981','from-emerald-600/20 to-emerald-600/5','border-emerald-500/40')}
         ${kpi('Revenue',       'fa-sterling-sign',   '£'+totalRevenue.toLocaleString(),'#10b981','from-green-600/20 to-green-600/5','border-green-500/40')}
         ${kpi('Conversion',    'fa-arrow-trend-up',  convRate+'%',                 '#f59e0b','from-amber-600/20 to-amber-600/5', 'border-amber-500/40')}
@@ -142,19 +146,20 @@ const Dashboard = (() => {
         <div class="overflow-x-auto">
           <table class="w-full">
             <thead><tr class="border-b border-red-900/30">
-              ${['ID','Customer','County','Job Type','Next Action','Contractor','Outcome'].map(h =>
+              ${['ID','Customer','County','Job Type','Next Action','Contractor','Qual Status','Progress'].map(h =>
                 `<th class="px-4 py-3 text-left text-[10px] text-red-400/70 font-bold uppercase tracking-wider">${h}</th>`).join('')}
             </tr></thead>
             <tbody>
               ${overdue.map(l => `
               <tr class="border-b border-red-900/20 hover:bg-red-900/10 transition-colors">
-                <td class="px-4 py-3 text-xs"><span class="font-mono text-blue-400">${l.id}</span></td>
+                <td class="px-4 py-3 text-xs"><span class="font-mono text-blue-400 cursor-pointer hover:underline" onclick="Modals.openLeadDetail('${l.id}')">${l.id}</span></td>
                 <td class="px-4 py-3 text-sm font-semibold text-slate-200">${l.name}</td>
                 <td class="px-4 py-3 text-xs text-slate-400">${l.county}</td>
                 <td class="px-4 py-3 text-xs text-slate-400">${l.jobType}</td>
                 <td class="px-4 py-3 text-xs font-bold text-red-400"><i class="fa-solid fa-clock mr-1"></i>${l.nextActionDate}</td>
                 <td class="px-4 py-3 text-xs text-slate-400">${App.contractorName(l.assignedContractor)}</td>
-                <td class="px-4 py-3">${UI.outcomeBadge(l.outcome)}</td>
+                <td class="px-4 py-3">${App.qualBadge(l.qualStatus)}</td>
+                <td class="px-4 py-3">${App.progressBadge(l.progress)}</td>
               </tr>`).join('')}
             </tbody>
           </table>

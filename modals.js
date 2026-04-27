@@ -13,6 +13,7 @@ const Modals = (() => {
     if (!l) return;
     const contractors = App.getContractors().filter(c=>c.counties.includes(l.county)&&c.status==='Active');
     const threshold = App.getSettings().lowCreditThreshold;
+    const isQual = l.qualStatus === 'Qualified' || l.qualStatus === 'Assigned';
 
     document.getElementById('modal-overlay').innerHTML = `
       <div class="bg-navy-700 border border-navy-500 rounded-xl w-full max-w-5xl max-h-[92vh] overflow-hidden flex flex-col shadow-2xl">
@@ -26,16 +27,35 @@ const Modals = (() => {
           <div class="flex-1 p-5 overflow-y-auto border-b lg:border-b-0 lg:border-r border-navy-500">
 
             <!-- Core info grid -->
-            <p class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">Lead Information</p>
-            <div class="grid grid-cols-2 gap-2 mb-4">
+            <div class="flex justify-between items-end mb-3">
+              <p class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Lead Information</p>
+              ${l._isDuplicate ? '<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-900/25 text-amber-300 border border-amber-700/40"><i class="fa-solid fa-copy text-[9px]"></i>Duplicate</span>' : ''}
+            </div>
+            
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
+              <div class="bg-navy-800 border border-navy-800 rounded-lg p-2.5 col-span-2 sm:col-span-1">
+                <div class="text-[10px] text-slate-500 uppercase tracking-wider mb-1">Qual Status</div>
+                <select class="inline-select w-full !text-xs font-semibold" onchange="App.setQualStatus('${l.id}', this.value); Modals.openLeadDetail('${l.id}')">
+                  ${['New','Contacted','Waiting for Info','Qualified','Assigned'].map(s => `<option value="${s}" ${l.qualStatus===s?'selected':''}>${s}</option>`).join('')}
+                </select>
+              </div>
+              <div class="bg-navy-800 border border-navy-800 rounded-lg p-2.5 col-span-2 sm:col-span-1">
+                <div class="text-[10px] text-slate-500 uppercase tracking-wider mb-1">Progress</div>
+                <select class="inline-select w-full !text-xs font-semibold" onchange="App.setProgress('${l.id}', this.value); Modals.openLeadDetail('${l.id}')">
+                  ${['New','Contacted','Quoted','Won','Lost'].map(s => `<option value="${s}" ${l.progress===s?'selected':''}>${s}</option>`).join('')}
+                </select>
+              </div>
+              <div class="bg-navy-800 border border-navy-800 rounded-lg p-2.5 col-span-2 sm:col-span-2">
+                <div class="text-[10px] text-slate-500 uppercase tracking-wider mb-1">Received</div>
+                <div class="text-xs text-slate-200 mt-1.5">${l.dateReceived}</div>
+              </div>
+
               ${[['ID',`<span class="font-mono text-blue-400">${l.id}</span>`],
                  ['Customer',`<span class="font-semibold">${l.name}</span>`],
                  ['WhatsApp',`<span class="font-mono">${l.phone}</span>`],
                  ['Email',l.email||'—'],
                  ['Eircode',l.eircode?`<span class="font-mono font-bold text-amber-300">${l.eircode}</span>`:'—'],
-                 ['County',l.county||'—'],
-                 ['Received',l.dateReceived],
-                 ['Status',UI.statusBadge(l.status)]
+                 ['County',l.county||'—']
                ].map(([k,v])=>`<div class="bg-navy-800 border border-navy-800 rounded-lg p-2.5">
                  <div class="text-[10px] text-slate-500 uppercase tracking-wider mb-1">${k}</div>
                  <div class="text-xs text-slate-200">${v}</div>
@@ -61,26 +81,84 @@ const Modals = (() => {
               </div>
             </div>
 
+            <!-- Qualification Fields -->
+            <p class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">Qualification Fields</p>
+            <div class="grid grid-cols-2 gap-2 mb-4">
+              <div class="bg-navy-800 border border-navy-800 rounded-lg p-2.5 flex flex-col gap-1.5">
+                <div class="text-[10px] text-slate-500 uppercase tracking-wider">Budget</div>
+                <input type="text" class="ctrl text-xs w-full" value="${l.budget||''}" placeholder="e.g. €2k-€5k" onchange="App.updateLead('${l.id}',{budget:this.value})">
+              </div>
+              <div class="bg-navy-800 border border-navy-800 rounded-lg p-2.5 flex flex-col gap-1.5">
+                <div class="text-[10px] text-slate-500 uppercase tracking-wider">Photos Received</div>
+                <div class="flex gap-2">
+                  <button class="flex-1 py-1 rounded text-xs font-semibold transition-all ${l.photosReceived?'bg-emerald-900/50 text-emerald-400 border border-emerald-800':'bg-navy-700 text-slate-400 border border-navy-500 hover:text-slate-200'}" onclick="App.updateLead('${l.id}',{photosReceived:true}); Modals.openLeadDetail('${l.id}')">Yes</button>
+                  <button class="flex-1 py-1 rounded text-xs font-semibold transition-all ${!l.photosReceived?'bg-red-900/50 text-red-400 border border-red-800':'bg-navy-700 text-slate-400 border border-navy-500 hover:text-slate-200'}" onclick="App.updateLead('${l.id}',{photosReceived:false}); Modals.openLeadDetail('${l.id}')">No</button>
+                </div>
+              </div>
+              <div class="bg-navy-800 border border-navy-800 rounded-lg p-2.5 flex flex-col gap-1.5">
+                <div class="text-[10px] text-slate-500 uppercase tracking-wider">Job Size</div>
+                <select class="inline-select w-full text-xs" onchange="App.updateLead('${l.id}',{jobSize:this.value})">
+                  <option value="">— Select Size —</option>
+                  ${['Small','Medium','Large'].map(s => `<option value="${s}" ${l.jobSize===s?'selected':''}>${s}</option>`).join('')}
+                </select>
+              </div>
+              <div class="bg-navy-800 border border-navy-800 rounded-lg p-2.5 flex flex-col gap-1.5">
+                <div class="text-[10px] text-slate-500 uppercase tracking-wider">Qual Timeline</div>
+                <select class="inline-select w-full text-xs" onchange="App.updateLead('${l.id}',{qualTimeline:this.value})">
+                  <option value="">— Select Timeline —</option>
+                  ${['ASAP','1–3 months','Flexible'].map(s => `<option value="${s}" ${l.qualTimeline===s?'selected':''}>${s}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+
             <!-- Notes -->
-            <p class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">Notes Log</p>
+            <div class="flex items-center justify-between mb-3">
+              <p class="text-[10px] font-bold text-slate-500 uppercase tracking-widest"><i class="fa-brands fa-whatsapp text-emerald-400 mr-1.5"></i>WhatsApp Notes</p>
+            </div>
             <div class="flex flex-col gap-2 max-h-36 overflow-y-auto mb-3" id="detail-notes-log">
               ${renderNotesList(l.notes)}
             </div>
-            <div class="flex gap-2">
-              <textarea id="detail-note-input" rows="2" placeholder="Add a note…"
+            <div class="flex gap-2 mb-4">
+              <textarea id="detail-note-input" rows="3" placeholder="Paste conversation details here…"
                 class="flex-1 bg-navy-800 border border-navy-500 rounded-lg px-3 py-2 text-xs text-slate-200 outline-none resize-none focus:border-blue-600/60"></textarea>
-              ${UI.btn('Add Note',`Modals.addNote('${id}','detail-note-input','detail-notes-log')`,'secondary','sm')}
+              <div class="flex flex-col justify-end">
+                ${UI.btn('Add Note',`Modals.addNote('${id}','detail-note-input','detail-notes-log')`,'secondary','sm')}
+              </div>
             </div>
+
+            <!-- Feedback -->
+            <div class="bg-navy-800/50 border border-navy-600/50 rounded-xl p-3 flex items-center justify-between">
+              <span class="text-xs text-slate-400 font-medium">Contractor Feedback:</span>
+              <div class="flex gap-2">
+                <button class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border ${l.feedback==='Good'?'bg-emerald-900/40 text-emerald-400 border-emerald-800':'bg-navy-700 text-slate-400 border-navy-500 hover:text-slate-200 hover:border-slate-500'}" onclick="App.setFeedback('${l.id}','Good'); Modals.openLeadDetail('${l.id}')">
+                  👍 Good Lead
+                </button>
+                <button class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border ${l.feedback==='Bad'?'bg-red-900/40 text-red-400 border-red-800':'bg-navy-700 text-slate-400 border-navy-500 hover:text-slate-200 hover:border-slate-500'}" onclick="App.setFeedback('${l.id}','Bad'); Modals.openLeadDetail('${l.id}')">
+                  👎 Bad Lead
+                </button>
+              </div>
+            </div>
+
           </div>
 
           <!-- RIGHT -->
           <div class="w-full lg:w-80 p-5 overflow-y-auto flex-shrink-0">
             <p class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">Assign Lead</p>
+            
             ${l.assignedContractor?`<div class="mb-3 p-2.5 bg-navy-800 rounded-lg border border-navy-500 text-xs">
               <span class="text-slate-500">Currently: </span>
               <span class="text-blue-400 font-medium">${App.contractorName(l.assignedContractor)}</span>
             </div>`:''}
-            ${contractors.length ? `
+
+            ${!isQual && !l.assignedContractor ? `
+              <div class="p-4 bg-amber-950/30 border border-amber-900/50 rounded-xl text-center flex flex-col items-center gap-2 mb-4">
+                <div class="w-8 h-8 rounded-full bg-amber-900/50 flex items-center justify-center text-amber-400 mb-1">
+                  <i class="fa-solid fa-lock text-sm"></i>
+                </div>
+                <p class="text-amber-400 font-semibold text-sm">Not Qualified Yet</p>
+                <p class="text-amber-500/70 text-xs leading-relaxed">This lead must be marked as <strong>Qualified</strong> before it can be assigned to a contractor.</p>
+              </div>
+            ` : contractors.length ? `
             <div class="flex flex-col gap-2 mb-3" id="contractor-select-list">
               ${contractors.map(c=>{
                 const disabled=c.credits===0;
@@ -108,6 +186,23 @@ const Modals = (() => {
               <summary class="text-[11px] text-slate-500 cursor-pointer hover:text-slate-300 transition-colors flex items-center gap-1.5"><i class="fa-solid fa-envelope text-xs"></i> Preview Email</summary>
               <pre id="email-preview-box" class="mt-2 p-3 bg-navy-800 border border-navy-500 rounded-lg text-[10px] text-slate-400 font-mono leading-relaxed whitespace-pre-wrap max-h-48 overflow-y-auto">${buildEmailPreview(l,null)}</pre>
             </details>
+            
+            <!-- Assignment Log Mini -->
+            ${l.assignmentLog && l.assignmentLog.length ? `
+              <p class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-6 mb-3">Assignment History</p>
+              <div class="flex flex-col gap-2">
+                ${l.assignmentLog.map(log => `
+                  <div class="bg-navy-800 border border-navy-600 rounded-lg p-2.5">
+                    <div class="flex justify-between items-center mb-1">
+                      <span class="text-xs text-blue-400 font-semibold">${log.contractorName}</span>
+                      <span class="text-[10px] text-slate-500">${log.dateTime}</span>
+                    </div>
+                    <div class="text-[10px] text-slate-400">Used: ${log.creditsUsed} credit</div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+
           </div>
         </div>
       </div>`;
@@ -144,8 +239,11 @@ const Modals = (() => {
     t=t.replace(/{{lead_name}}/g,l.name);
     t=t.replace(/{{job_type}}/g,l.jobType);
     t=t.replace(/{{county}}/g,l.county);
+    t=t.replace(/{{eircode}}/g,l.eircode||'Not provided');
+    t=t.replace(/{{timeline}}/g,l.timeline||'Not specified');
     t=t.replace(/{{phone}}/g,l.phone);
-    t=t.replace(/{{email}}/g,l.email);
+    t=t.replace(/{{email}}/g,l.email||'Not provided');
+    t=t.replace(/{{job_description}}/g,l.jobDescription||'Not provided');
     return t;
   }
 

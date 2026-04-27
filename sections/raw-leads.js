@@ -1,6 +1,6 @@
 // ─── RAW LEADS ────────────────────────────────────────────────────────────────
 const RawLeads = (() => {
-  let filters = {source:'',county:'',jobType:'',status:'',search:'',dateFrom:'',dateTo:''};
+  let filters = {source:'',county:'',jobType:'',qualStatus:'',search:'',dateFrom:'',dateTo:''};
 
   // ── Multi-step wizard state ──────────────────────────────────────────────────
   let _step = 1;
@@ -23,16 +23,16 @@ const RawLeads = (() => {
         </div>
         ${UI.filterSel('rl-county','County',['',...s.counties],filters.county,"RawLeads.setFilter('county',this.value)")}
         ${UI.filterSel('rl-jt','Job Type',['',...s.jobTypes],filters.jobType,"RawLeads.setFilter('jobType',this.value)")}
-        ${UI.filterSel('rl-status','Status',['','New','Reviewed','Assigned','Duplicate'],filters.status,"RawLeads.setFilter('status',this.value)")}
+        ${UI.filterSel('rl-status','Qual Status',['','New','Contacted','Waiting for Info','Qualified','Assigned'],filters.qualStatus,"RawLeads.setFilter('qualStatus',this.value)")}
         <input type="date" class="inline-date text-xs" value="${filters.dateFrom}" onchange="RawLeads.setFilter('dateFrom',this.value)" title="From">
         <input type="date" class="inline-date text-xs" value="${filters.dateTo}" onchange="RawLeads.setFilter('dateTo',this.value)" title="To">
         ${UI.btn('Clear',"RawLeads.clearFilters()",'ghost','sm')}
       </div>
 
-      <div class="bg-navy-700 border border-navy-500 rounded-xl overflow-hidden">
-        <div class="overflow-x-auto max-h-[calc(100vh-260px)]">
+      <div class="bg-navy-700 border border-navy-500 rounded-xl overflow-hidden flex-1 flex flex-col min-h-0">
+        <div class="overflow-x-auto overflow-y-auto flex-1">
           <table class="w-full">
-            ${UI.th(['Lead ID','Customer','Phone','Email','Eircode','Job Type','Timeline','Received','Status','Action'])}
+            ${UI.th(['Lead ID','Customer','Phone','Email','Job Type','Received','Qual Status','Progress','Action'])}
             <tbody id="rl-tbody">${renderRows()}</tbody>
           </table>
         </div>
@@ -41,19 +41,18 @@ const RawLeads = (() => {
 
   function renderRows() {
     const leads = applyFilters(App.getLeads());
-    if (!leads.length) return UI.emptyRow(10,'<i class="fa-solid fa-inbox mr-2"></i>No leads match your filters');
+    if (!leads.length) return UI.emptyRow(9,'<i class="fa-solid fa-inbox mr-2"></i>No leads match your filters');
     return leads.map(l => {
-      const dup = l.status === 'Duplicate';
+      const dup = l._isDuplicate;
       return `<tr class="${dup?'opacity-60':''} hover:bg-navy-600/30 transition-colors border-b border-navy-800/40">
         ${UI.td(`<span class="font-mono text-blue-400">${l.id}</span>`)}
         ${UI.td(`<span class="font-medium text-slate-200">${l.name}</span>`)}
         ${UI.td(`<span class="font-mono text-xs">${l.phone}</span>`)}
         ${UI.td(`<span class="text-slate-400 text-xs">${l.email||'—'}</span>`)}
-        ${UI.td(`<span class="font-mono text-xs text-slate-300">${l.eircode||'—'}</span>`)}
         ${UI.td(`<span class="text-xs">${l.jobType}</span>`)}
-        ${UI.td(l.timeline ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-navy-800 border border-navy-500 text-slate-300">${l.timeline}</span>` : '—')}
         ${UI.td(`<span class="text-slate-400">${l.dateReceived}</span>`)}
-        ${UI.td(dupBadge(l.status))}
+        ${UI.td(dupBadge(l))}
+        ${UI.td(App.progressBadge(l.progress))}
         <td class="px-3 py-2.5 border-b border-navy-800 whitespace-nowrap">
           ${UI.btn('<i class="fa-solid fa-eye mr-1"></i>Review',`Modals.openLeadDetail('${l.id}')`,'secondary','sm')}
           <button onclick="App.confirm('Delete lead ${l.id}?',()=>{App.deleteLead('${l.id}');RawLeads.render();})" class="ml-1 px-2 py-1 rounded text-[11px] text-slate-500 hover:text-red-400 transition-colors" title="Delete"><i class="fa-solid fa-trash-can"></i></button>
@@ -62,9 +61,11 @@ const RawLeads = (() => {
     }).join('');
   }
 
-  function dupBadge(status) {
-    if (status === 'Duplicate') return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-amber-900/25 text-amber-300 border border-amber-700/40"><i class="fa-solid fa-copy text-[9px]"></i>Duplicate</span>`;
-    return UI.statusBadge(status);
+  function dupBadge(l) {
+    if (l._isDuplicate && l.qualStatus !== 'Assigned' && l.qualStatus !== 'Qualified') {
+      return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-amber-900/25 text-amber-300 border border-amber-700/40"><i class="fa-solid fa-copy text-[9px]"></i>Duplicate</span>`;
+    }
+    return App.qualBadge(l.qualStatus);
   }
 
   function applyFilters(leads) {
@@ -73,7 +74,7 @@ const RawLeads = (() => {
       if (q && !l.name.toLowerCase().includes(q) && !l.phone.includes(q) && !(l.email||'').toLowerCase().includes(q)) return false;
       if (filters.county && l.county !== filters.county) return false;
       if (filters.jobType && l.jobType !== filters.jobType) return false;
-      if (filters.status && l.status !== filters.status) return false;
+      if (filters.qualStatus && l.qualStatus !== filters.qualStatus) return false;
       if (filters.dateFrom && l.dateReceived < filters.dateFrom) return false;
       if (filters.dateTo && l.dateReceived > filters.dateTo) return false;
       return true;
@@ -86,7 +87,7 @@ const RawLeads = (() => {
     if (tbody) tbody.innerHTML = renderRows();
   }
 
-  function clearFilters() { filters={county:'',jobType:'',status:'',search:'',dateFrom:'',dateTo:''}; render(); }
+  function clearFilters() { filters={county:'',jobType:'',qualStatus:'',search:'',dateFrom:'',dateTo:''}; render(); }
 
   // ── Multi-Step Wizard ────────────────────────────────────────────────────────
   function openAddModal() {
@@ -158,6 +159,8 @@ const RawLeads = (() => {
     const JT = App.getSettings().jobTypes;
     const icons = {'Garden Tidy Up / Clean Up':'fa-leaf','Grass Cutting Maintenance':'fa-scissors',
       'Patios and Paving':'fa-border-all','Full Garden Makeover':'fa-seedling','Fencing and Hedge Cutting':'fa-trowel'};
+    // Use the wizard specific timelines for step 2
+    const wizTimelines = ['ASAP','Within a few weeks','Just looking for a quote'];
     const tlIcons = {'ASAP':'fa-bolt','Within a few weeks':'fa-calendar-days','Just looking for a quote':'fa-file-invoice'};
 
     switch(_step) {
@@ -175,7 +178,7 @@ const RawLeads = (() => {
 
       case 2: return `
         <div class="grid grid-cols-1 gap-3">
-          ${TIMELINES.map(tl => `
+          ${wizTimelines.map(tl => `
           <label class="radio-card ${_form.timeline===tl?'selected':''}" onclick="RawLeads.pick('timeline','${tl}')">
             <div class="w-9 h-9 rounded-xl bg-navy-700 flex items-center justify-center flex-shrink-0">
               <i class="fa-solid ${tlIcons[tl]||'fa-clock'} text-emerald-400 text-sm"></i>
@@ -327,7 +330,13 @@ const RawLeads = (() => {
       jobDescription: _form.jobDescription || '',
       whatsappConsent: _form.whatsappConsent || false,
       priority: 'Medium', dateReceived: App.todayStr(),
-      status: 'New', outcome: 'Pending',
+      
+      // New Pipeline defaults
+      qualStatus: 'New', progress: 'New',
+      budget: '', photosReceived: false, jobSize: '', qualTimeline: '',
+      feedback: null, assignmentLog: [],
+
+      outcome: 'Pending', status: 'New', // Legacy fields to prevent breaking if referenced
       notes: [], assignedContractor: null, dateAssigned: null,
       emailSent: false, jobValue: 0, lastUpdated: App.todayStr(), nextActionDate: ''
     });

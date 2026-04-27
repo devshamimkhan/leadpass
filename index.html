@@ -316,6 +316,12 @@
       </div>
 
       <div class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-slate-400 hover:text-slate-100 hover:bg-navy-700 transition-all text-[.84rem] font-medium"
+           data-section="assignment-log" onclick="navigate('assignment-log')" tabindex="0" role="button" aria-label="Assignment Log">
+        <i class="fa-solid fa-clock-rotate-left w-5 text-center flex-shrink-0 text-sm"></i>
+        <span class="nav-lbl whitespace-nowrap">Assignment Log</span>
+      </div>
+
+      <div class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-slate-400 hover:text-slate-100 hover:bg-navy-700 transition-all text-[.84rem] font-medium"
            data-section="settings" onclick="navigate('settings')" tabindex="0" role="button" aria-label="Settings">
         <i class="fa-solid fa-gear w-5 text-center flex-shrink-0 text-sm"></i>
         <span class="nav-lbl whitespace-nowrap">Settings</span>
@@ -341,6 +347,7 @@
     <div id="section-tracker"     class="section-panel flex flex-col gap-4 h-full overflow-hidden hidden"></div>
     <div id="section-contractors" class="section-panel flex flex-col gap-4 h-full overflow-y-auto hidden"></div>
     <div id="section-revenue"     class="section-panel flex flex-col gap-4 h-full overflow-y-auto hidden"></div>
+    <div id="section-assignment-log" class="section-panel flex flex-col gap-4 h-full overflow-hidden hidden"></div>
     <div id="section-settings"    class="section-panel flex flex-col gap-4 h-full overflow-y-auto hidden"></div>
 
   </main>
@@ -392,6 +399,7 @@
 <script src="sections/lead-tracker.js"></script>
 <script src="sections/contractors.js"></script>
 <script src="sections/revenue.js"></script>
+<script src="sections/assignment-log.js"></script>
 <script src="sections/settings.js"></script>
 <script src="modals.js"></script>
 
@@ -446,6 +454,7 @@ function navigate(section) {
     case 'tracker':     LeadTracker.render();     break;
     case 'contractors': Contractors.render();     break;
     case 'revenue':     Revenue.render();         break;
+    case 'assignment-log': AssignmentLog.render(); break;
     case 'settings':    Settings.render();        break;
   }
 }

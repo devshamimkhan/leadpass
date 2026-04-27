@@ -112,7 +112,8 @@ const Contractors = (() => {
   function openDetail(id) {
     const c=App.getContractor(id);
     const leads=App.getLeads().filter(l=>l.assignedContractor===id);
-    const revenue=leads.filter(l=>l.outcome==='Job Won').reduce((s,l)=>s+(l.jobValue||0),0);
+    // Use the progress pipeline for revenue calculation
+    const revenue=leads.filter(l=>l.progress==='Won').reduce((s,l)=>s+(l.jobValue||0),0);
     const statCard=(icon,label,val,cls='')=>`<div class="bg-navy-800 border border-navy-500 rounded-xl p-4 text-center">
       <div class="w-10 h-10 rounded-xl bg-navy-700 flex items-center justify-center mx-auto mb-2">
         <i class="${icon} text-slate-400 text-sm"></i>
@@ -122,8 +123,8 @@ const Contractors = (() => {
     </div>`;
 
     document.getElementById('modal-overlay').innerHTML = `
-      <div class="bg-navy-700 border border-navy-500 rounded-xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col shadow-2xl">
-        <div class="flex items-center justify-between px-5 py-4 border-b border-navy-500">
+      <div class="bg-navy-700 border border-navy-500 rounded-xl w-full max-w-5xl max-h-[90vh] overflow-hidden flex flex-col shadow-2xl">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-navy-500 flex-shrink-0">
           <h2 class="font-display font-bold text-slate-100">${c.name}</h2>
           <button onclick="Modals.close()" class="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-red-500/20 text-slate-400 hover:text-red-400 transition-all"><i class="fa-solid fa-xmark text-sm"></i></button>
         </div>
@@ -149,15 +150,16 @@ const Contractors = (() => {
 
           <div id="cd-history" class="hidden">
             <div class="overflow-x-auto"><table class="w-full">
-              ${UI.th(['ID','Customer','Job','County','Date','Outcome','Value','Action'])}
+              ${UI.th(['ID','Customer','Job','County','Assigned Date','Progress','Value','Feedback','Action'])}
               <tbody>${leads.length?leads.map(l=>`<tr class="hover:bg-navy-600/20">
-                ${UI.td(`<span class="text-blue-400 font-mono">${l.id}</span>`)}
+                ${UI.td(`<span class="text-blue-400 font-mono cursor-pointer hover:underline" onclick="Modals.openLeadDetail('${l.id}')">${l.id}</span>`)}
                 ${UI.td(l.name)}${UI.td(l.jobType)}${UI.td(l.county)}
                 ${UI.td(l.dateAssigned||'—','text-slate-400')}
-                ${UI.td(UI.outcomeBadge(l.outcome))}
+                ${UI.td(App.progressBadge(l.progress))}
                 ${UI.td(l.jobValue?`<span class="text-emerald-400">£${l.jobValue.toLocaleString()}</span>`:'—')}
+                ${UI.td(App.feedbackBadge(l.feedback))}
                 <td class="px-3 py-2.5 border-b border-navy-800">${UI.btn('Resend',`Modals.openReassign('${l.id}')`,'secondary','sm')}</td>
-              </tr>`).join(''):UI.emptyRow(8,'No leads yet')}</tbody>
+              </tr>`).join(''):UI.emptyRow(9,'No leads yet')}</tbody>
             </table></div>
           </div>
 
